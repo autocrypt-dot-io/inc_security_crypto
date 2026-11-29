@@ -1,7 +1,7 @@
 {
   "tokens": [
     {
-      "token_label": "SoftHSM",
+      "token_label": "PKCS11_TOKEN",
       "user_pin": "1234",
       "provider_name": "PKCS11_CONFIGURED_ENGINE",
       "provider_type": "HARDWARE",
