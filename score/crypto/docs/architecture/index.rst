@@ -134,10 +134,10 @@ through two complementary abstractions:
    .. code-block:: cpp
 
         Pkcs11ProviderFactoryConfig factory_config{
-           config.GetPkcs11Config().GetConfig()};
+           config.GetPkcs11Config().TakeConfig()};
         auto factory = std::make_unique<Pkcs11ProviderFactory>(
            std::move(factory_config));
-      auto result = factory->CreateAndRegister(manager);
+        auto result = factory->CreateAndRegister(manager);
 
    ``CreateAndRegister`` creates a single shared ``Pkcs11Module`` (so
    ``C_Initialize`` is invoked exactly once regardless of token count),

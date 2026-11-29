@@ -156,14 +156,11 @@ A backend that is not compiled into the daemon does not parse its entry or add
 its schema to the binary.
 
 Each backend owns its schema, file identifier, version policy, and semantic
-validation. The PKCS#11 backend schema is `backend/pkcs11/pkcs11_config.fbs`,
-uses the standard SCORE `BufferVersion` envelope with the `P11C` file
-identifier, and currently accepts schema version `0.1`. Its configuration must
-contain at least one token and describes token label/model matching, login PIN,
-registered provider name/type, and session cleanup strategy. If no `pkcs11`
-reference is present, no PKCS#11 provider is created. If a reference is present
-but the file is missing or invalid, parsing fails without falling back to
-built-in credentials.
+validation. The PKCS#11 schema and provider construction design are documented
+in [`provider_architecture.rst`](../../docs/architecture/provider_architecture.rst).
+If no `pkcs11` reference is present, no PKCS#11 provider is created. If a
+reference is present but the file is missing or invalid, daemon startup fails
+without falling back to built-in credentials.
 
 Backend configuration is read once during daemon startup; live reload is not
 supported. A PKCS#11 configuration file must be a regular file owned by the
@@ -172,8 +169,7 @@ or other users (for example, mode `0600` or `0400`).
 
 The common catalog remains backend-neutral and preserves references for future
 backend parsers. During startup, the provider manager logs a warning for every
-reference for which the current build has no registered backend parser, so a
-misspelled identifier cannot be ignored silently.
+reference for which the current build has no registered backend parser.
 
 The current schema carries the PIN directly. An external credential provider
 (for example, secure storage or a platform callback) is not yet supported and

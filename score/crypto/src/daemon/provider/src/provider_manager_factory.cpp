@@ -65,7 +65,8 @@ score::crypto::Expected<std::shared_ptr<ProviderManager>, common::DaemonErrorCod
     auto provider_manager = std::make_shared<ProviderManager>(config.GetProviderInitConfig());
 
     // Attempt each backend independently so one unavailable backend does not
-    // prevent other providers from being used.
+    // prevent other providers from being used. An explicitly referenced but
+    // invalid backend configuration remains a startup error.
     auto score_factory = CreateScoreProviderFactory(config);
     if (!score_factory.has_value())
     {
@@ -86,13 +87,10 @@ score::crypto::Expected<std::shared_ptr<ProviderManager>, common::DaemonErrorCod
     auto pkcs11_factory = CreatePkcs11ProviderFactory(config);
     if (!pkcs11_factory.has_value())
     {
-        provider_manager->RecordFactoryResult(
-            "Pkcs11ProviderFactory",
-            ProviderFactoryResult{0U,
-                                  {ProviderFailure{"Pkcs11ProviderFactory",
-                                                   "",
-                                                   ProviderFailureReason::kFactoryCreationFailed,
-                                                   pkcs11_factory.error()}}});
+        score::mw::log::LogError()
+            << "[ProviderManagerFactory] Explicit PKCS#11 backend configuration is invalid; refusing to start";
+        provider_manager->Shutdown();
+        return score::crypto::make_unexpected(pkcs11_factory.error());
     }
     else if (pkcs11_factory.value())
     {

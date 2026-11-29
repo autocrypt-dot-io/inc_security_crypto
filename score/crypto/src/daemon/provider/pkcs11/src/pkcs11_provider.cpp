@@ -25,6 +25,7 @@
 #include "score/mw/log/logging.h"
 
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 namespace score::crypto::daemon::provider::pkcs11
@@ -35,7 +36,7 @@ namespace score::crypto::daemon::provider::pkcs11
 // ============================================================================
 
 Pkcs11Provider::Pkcs11Provider(Pkcs11ProviderConfig&& config)
-    : m_config{config},
+    : m_config{std::move(config)},
       m_initialized{false},
       m_module{nullptr},
       m_roPool{},
@@ -49,7 +50,7 @@ Pkcs11Provider::Pkcs11Provider(Pkcs11ProviderConfig&& config)
 }
 
 Pkcs11Provider::Pkcs11Provider(Pkcs11ProviderConfig&& config, std::shared_ptr<Pkcs11Module> sharedModule)
-    : m_config{config},
+    : m_config{std::move(config)},
       m_initialized{false},
       m_module{std::move(sharedModule)},
       m_roPool{},
