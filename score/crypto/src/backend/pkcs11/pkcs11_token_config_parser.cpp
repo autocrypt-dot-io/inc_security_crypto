@@ -90,7 +90,6 @@ score::crypto::Expected<std::monostate, common::DaemonErrorCode> Pkcs11Config::P
             << "[PKCS11_CONFIG] No PKCS#11 backend configuration reference; no PKCS#11 providers will be created";
         return std::monostate{};
     }
-
     auto buffer_result = common::storage::ReadOwnerOnlyFile(std::string{config_path.value()}, kMaximumConfigFileSize);
     if (!buffer_result.has_value())
     {
