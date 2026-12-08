@@ -18,16 +18,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <optional>
-#include <string_view>
 
-#include "score/crypto/src/api/types/common.hpp"
-#include "score/crypto/src/common/types.hpp"
 #include "score/crypto/src/daemon/common/actors.hpp"
-#include "score/crypto/src/daemon/common/context_types.hpp"
-#include "score/crypto/src/daemon/common/daemon_error.hpp"
 #include "score/crypto/src/daemon/common/types.hpp"
 #include "score/crypto/src/daemon/control_plane/control_protocol.h"
+#include "score/crypto/types/common.hpp"
 
 namespace score::crypto::daemon::mediator::operations
 {
@@ -87,107 +82,9 @@ struct ProviderIdHint final
     return ProviderIdHint{ProviderIdHintState::kBound, static_cast<common::ProviderId>(wire_value)};
 }
 
-/// @brief Convert provider resolution into a resource/SHM provider hint.
-///
-/// Provider resolution is advisory for resource lookup. Any resolution error
-/// therefore becomes the invalid-provider sentinel instead of failing an
-/// otherwise valid resource resolution.
-[[nodiscard]] inline common::ProviderId ProviderHintOrInvalid(
-    const score::crypto::Expected<common::ProviderId, common::DaemonErrorCode>& provider_result)
-{
-    return provider_result.has_value() ? provider_result.value() : common::kInvalidProviderId;
-}
-
-/// @brief Append a successful key-slot resource response with an advisory provider hint.
-///
-/// A provider-resolution error is encoded as kInvalidProviderId while the
-/// resource response remains successful.
-inline void ReturnResolvedKeySlot(
-    const std::uint64_t node_id,
-    const score::crypto::Expected<common::ProviderId, common::DaemonErrorCode>& provider_result,
-    const common::OperationIdentifier& operation_id,
-    control_plane::protocol::OperationResponseBuilder& response_builder)
-{
-    response_builder.operation(operation_id)
-        .return_value_uint64(node_id)
-        .return_value_uint8(static_cast<std::uint8_t>(score::crypto::ResourceType::kKeySlot))
-        .return_value_bool(true)
-        .return_value_uint16(ProviderHintOrInvalid(provider_result))
-        .return_success();
-}
-
 // ============================================================================
 // Common Mediator Operations
 // ============================================================================
-
-/// @brief Maps a CTX_CREATE context-type scope prefix to its required capability.
-struct ContextScopeCapability final
-{
-    std::string_view scope;
-    common::ProviderCapability capability;
-};
-
-/// @brief Scope prefixes recognized by CTX_CREATE for capability-based provider routing.
-///
-/// The scope is the case-sensitive substring before the first ':' in the context type
-/// (common::context_types::ScopeOf). Context types without a recognized scope add no
-/// capability constraint.
-inline constexpr std::array<ContextScopeCapability, 2> kContextScopeCapabilities{{
-    {common::context_types::kCertScope, common::ProviderCapability::kCertManagement},
-    {common::context_types::kKeyScope, common::ProviderCapability::kKeyManagement},
-}};
-
-/// @brief The provider capability a CTX_CREATE of @p context_type requires.
-/// @return the capability mapped to the type's scope, or kNone if the type is
-///         unscoped or its scope is not in kContextScopeCapabilities.
-[[nodiscard]] inline constexpr common::ProviderCapability RequiredProviderCapability(
-    const std::string_view context_type) noexcept
-{
-    const auto scope = common::context_types::ScopeOf(context_type);
-    if (scope.empty())
-    {
-        return common::ProviderCapability::kNone;
-    }
-    for (const auto& scope_capability : kContextScopeCapabilities)
-    {
-        if (scope == scope_capability.scope)
-        {
-            return scope_capability.capability;
-        }
-    }
-    return common::ProviderCapability::kNone;
-}
-
-/// @brief Daemon-side interpretation of a public ProviderType wire value.
-struct ProviderTypePreference final
-{
-    common::CryptoProviderType primary;
-    std::optional<common::CryptoProviderType> fallback;
-};
-
-/// @brief Decode the stable ProviderType wire contract without losing preferred-provider fallback semantics.
-/// @return The decoded preference, or std::nullopt for an unknown wire value.
-[[nodiscard]] inline constexpr std::optional<ProviderTypePreference> DecodeProviderTypePreference(
-    const std::uint8_t wire_value) noexcept
-{
-    using ProviderType = common::CryptoProviderType;
-
-    switch (wire_value)
-    {
-        case 0U:
-            return ProviderTypePreference{ProviderType::DEFAULT, std::nullopt};
-        case 1U:
-            return ProviderTypePreference{ProviderType::HARDWARE, std::nullopt};
-        case 2U:
-            return ProviderTypePreference{ProviderType::SOFTWARE, std::nullopt};
-        case 3U:
-            return ProviderTypePreference{ProviderType::HARDWARE, ProviderType::SOFTWARE};
-        case 4U:
-            return ProviderTypePreference{ProviderType::SOFTWARE, ProviderType::HARDWARE};
-        default:
-            return std::nullopt;
-    }
-}
 
 // CTX_CREATE
 // Request:  data_node_id = connection_id (parent node),
@@ -294,6 +191,14 @@ inline constexpr std::size_t SHM_PARAM_TOTAL_QUOTA = 5;
 // Effect:   Unmaps and unlinks the SHM object, removes it from the daemon registry.
 inline constexpr OperationAction SHM_DESTROY_OBJECT = 5;
 
+/// @brief Operation actions the mediator implements itself. A mediator query is never registered
+/// for one of these.
+inline constexpr std::array<OperationAction, 5U> kBuiltInActions{CTX_CREATE,
+                                                                 CTX_CLOSE,
+                                                                 RESOLVE_RESOURCE,
+                                                                 SHM_SETUP,
+                                                                 SHM_DESTROY_OBJECT};
+
 inline control_plane::protocol::OperationIdentifier CreateShmObject()
 {
     return control_plane::protocol::OperationIdentifier{.operationActor = common::actors::OP_ACTOR_MEDIATOR,
@@ -303,6 +208,47 @@ inline control_plane::protocol::OperationIdentifier DestroyShmObject()
 {
     return control_plane::protocol::OperationIdentifier{.operationActor = common::actors::OP_ACTOR_MEDIATOR,
                                                         .operationAction = operations::SHM_DESTROY_OBJECT};
+}
+
+// Subsystem-served operations. Not built-in actions: each is handled by the
+// IMediatorQuery registered for its code (see kBuiltInActions above).
+
+// GET_CERTIFICATE_OBJECT
+// Request:  param[0]: uint64 — certificate or certificate-slot data node id
+// Response: status_code (SUCCESS/error)
+//           17 parameters; layout is defined by BuildCertObjectResponse in
+//           cert_management/query/cert_object_response_builder.hpp
+inline constexpr OperationAction GET_CERTIFICATE_OBJECT = 6;
+
+// GET_CERT_SLOT_OBJECT
+// Request:  param[0]: uint64 — certificate-slot data node id
+// Response: status_code (SUCCESS/error)
+//           2 parameters; layout is defined by BuildCertSlotInfoResponse in
+//           cert_management/query/cert_object_response_builder.hpp
+inline constexpr OperationAction GET_CERT_SLOT_OBJECT = 7;
+
+// GET_CERTIFICATE_PUBLIC_KEY
+// Request:  param[0]: uint64 — certificate or certificate-slot data node id
+//           param[1]: span<const uint8_t> — SHA-256 fingerprint of the certificate the caller expects (32 bytes)
+//           param[2]: span<uint8_t> — caller's output buffer for the SubjectPublicKeyInfo
+// Response: status_code (SUCCESS/error)
+//           [0] uint64 — number of bytes written to param[2]
+inline constexpr OperationAction GET_CERTIFICATE_PUBLIC_KEY = 8;
+
+inline control_plane::protocol::OperationIdentifier GetCertificateObject()
+{
+    return control_plane::protocol::OperationIdentifier{.operationActor = common::actors::OP_ACTOR_MEDIATOR,
+                                                        .operationAction = operations::GET_CERTIFICATE_OBJECT};
+}
+inline control_plane::protocol::OperationIdentifier GetCertSlotObject()
+{
+    return control_plane::protocol::OperationIdentifier{.operationActor = common::actors::OP_ACTOR_MEDIATOR,
+                                                        .operationAction = operations::GET_CERT_SLOT_OBJECT};
+}
+inline control_plane::protocol::OperationIdentifier GetCertificatePublicKey()
+{
+    return control_plane::protocol::OperationIdentifier{.operationActor = common::actors::OP_ACTOR_MEDIATOR,
+                                                        .operationAction = operations::GET_CERTIFICATE_PUBLIC_KEY};
 }
 
 // Starting point for custom OPs

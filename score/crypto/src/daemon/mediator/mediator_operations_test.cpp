@@ -20,33 +20,6 @@ namespace score::crypto::daemon::mediator::operations
 namespace
 {
 
-namespace ctx = common::context_types;
-using Capability = common::ProviderCapability;
-
-TEST(RequiredProviderCapabilityTest, ScopedManagementContextsRequireTheirCapability)
-{
-    EXPECT_EQ(RequiredProviderCapability(ctx::kKeyManagement), Capability::kKeyManagement);
-    EXPECT_EQ(RequiredProviderCapability(ctx::kCertManagement), Capability::kCertManagement);
-    EXPECT_EQ(RequiredProviderCapability("CERT:VERIFICATION"), Capability::kCertManagement);
-}
-
-TEST(RequiredProviderCapabilityTest, UnscopedContextsRequireNoCapability)
-{
-    for (const auto type : {ctx::kHash, ctx::kMac, ctx::kCipher, ctx::kSign, ctx::kVerify, ctx::kRandom})
-    {
-        EXPECT_EQ(RequiredProviderCapability(type), Capability::kNone) << type;
-    }
-}
-
-TEST(RequiredProviderCapabilityTest, UnknownOrMalformedScopesRequireNoCapability)
-{
-    EXPECT_EQ(RequiredProviderCapability("KEY_MANAGEMENT"), Capability::kNone);
-    EXPECT_EQ(RequiredProviderCapability("OTHER:MANAGEMENT"), Capability::kNone);
-    EXPECT_EQ(RequiredProviderCapability("key:MANAGEMENT"), Capability::kNone);
-    EXPECT_EQ(RequiredProviderCapability(":MANAGEMENT"), Capability::kNone);
-    EXPECT_EQ(RequiredProviderCapability(""), Capability::kNone);
-}
-
 void ExpectMediatorOperation(const control_plane::protocol::OperationIdentifier& id, const OperationAction action)
 {
     EXPECT_EQ(id.operationActor, common::actors::OP_ACTOR_MEDIATOR);
@@ -74,31 +47,6 @@ TEST(MediatorOperationIdentifierTest, ActionValuesAreStableAndBelowCustomRange)
     {
         EXPECT_LT(action, CUSTOM_OP_START) << action;
     }
-}
-
-TEST(ProviderHintTest, PreservesResolvedProviderIncludingZero)
-{
-    const score::crypto::Expected<common::ProviderId, common::DaemonErrorCode> first_provider{0U};
-    const score::crypto::Expected<common::ProviderId, common::DaemonErrorCode> another_provider{42U};
-
-    EXPECT_EQ(ProviderHintOrInvalid(first_provider), 0U);
-    EXPECT_EQ(ProviderHintOrInvalid(another_provider), 42U);
-}
-
-TEST(ProviderHintTest, MapsUnavailableProviderToInvalidSentinel)
-{
-    const score::crypto::Expected<common::ProviderId, common::DaemonErrorCode> unavailable{
-        score::crypto::make_unexpected(common::DaemonErrorCode::kProviderNotAvailable)};
-
-    EXPECT_EQ(ProviderHintOrInvalid(unavailable), common::kInvalidProviderId);
-}
-
-TEST(ProviderHintTest, MapsOtherResolutionErrorsToInvalidSentinel)
-{
-    const score::crypto::Expected<common::ProviderId, common::DaemonErrorCode> failure{
-        score::crypto::make_unexpected(common::DaemonErrorCode::kInternalError)};
-
-    EXPECT_EQ(ProviderHintOrInvalid(failure), common::kInvalidProviderId);
 }
 
 TEST(ProviderHintContractTest, UsesSameUnboundSentinelAcrossApiDaemonAndWire)
@@ -139,34 +87,6 @@ TEST(ProviderIdHintDecoderTest, RejectsValuesThatWouldNarrowToAnotherProvider)
 
     EXPECT_EQ(result.state, ProviderIdHintState::kInvalid);
     EXPECT_EQ(result.provider_id, common::kInvalidProviderId);
-}
-
-TEST(ProviderHintTest, KeepsKeySlotResolutionSuccessfulWithoutProviderHint)
-{
-    const score::crypto::Expected<common::ProviderId, common::DaemonErrorCode> unavailable{
-        score::crypto::make_unexpected(common::DaemonErrorCode::kProviderNotAvailable)};
-    control_plane::protocol::OperationResponseBuilder builder;
-
-    ReturnResolvedKeySlot(17U, unavailable, ResolveResource(), builder);
-    const auto response = builder.build();
-
-    ASSERT_TRUE(response.has_value());
-    ASSERT_EQ(response.value().size(), 1U);
-    const auto& operation = response.value().front();
-    const auto node_id = operation.getParameter<std::uint64_t>(0U);
-    const auto resource_type = operation.getParameter<std::uint8_t>(1U);
-    const auto is_persistent = operation.getParameter<bool>(2U);
-    const auto provider_id = operation.getParameter<std::uint16_t>(3U);
-
-    EXPECT_EQ(operation.result, control_plane::protocol::OPERATION_RESULT_SUCCESS);
-    ASSERT_TRUE(node_id.has_value());
-    ASSERT_TRUE(resource_type.has_value());
-    ASSERT_TRUE(is_persistent.has_value());
-    ASSERT_TRUE(provider_id.has_value());
-    EXPECT_EQ(node_id.value(), 17U);
-    EXPECT_EQ(resource_type.value(), static_cast<std::uint8_t>(score::crypto::ResourceType::kKeySlot));
-    EXPECT_TRUE(is_persistent.value());
-    EXPECT_EQ(provider_id.value(), common::kInvalidProviderId);
 }
 
 }  // namespace

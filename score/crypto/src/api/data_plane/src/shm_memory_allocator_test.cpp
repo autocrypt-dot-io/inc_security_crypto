@@ -16,7 +16,7 @@
 #include "score/crypto/src/api/control_plane/i_connection.hpp"
 #include "score/crypto/src/api/data_plane/i_read_write_memory_factory.hpp"
 #include "score/crypto/src/api/data_plane/i_shm_region_registry.hpp"
-#include "score/crypto/src/api/types/common.hpp"
+#include "score/crypto/types/common.hpp"
 #include "score/crypto/src/daemon/control_plane/control_protocol.h"
 #include "score/crypto/src/daemon/mediator/mediator_operations.hpp"
 
