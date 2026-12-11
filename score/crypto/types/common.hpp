@@ -42,7 +42,8 @@ enum class ResourceType : uint8_t
     kKey,                    ///< Key resource.
     kCertificate,            ///< Parsed or loaded certificate resource.
     kSecureObject,           ///< Provider-backed secure object.
-    kDataObject              ///< Provider-backed data object.
+    kDataObject,             ///< Provider-backed data object.
+    kSharedSecret            ///< Provider-held, non-exportable material used only for key derivation.
 };
 
 /// @brief Indicates whether a resource is persistent or scoped to a session.
@@ -51,6 +52,9 @@ enum class ResourcePersistence : uint8_t
     kPersistent,  ///< Survives release of the current client-side handle.
     kEphemeral    ///< Lifetime is controlled by a session/resource guard.
 };
+
+/// @brief Sentinel indicating that no crypto resource has been assigned.
+inline constexpr std::uint64_t kInvalidCryptoResourceId{0U};
 
 /// @brief Typed handle to a daemon-managed crypto resource.
 ///
@@ -68,7 +72,7 @@ enum class ResourcePersistence : uint8_t
 /// Copying the ID does not extend its validity.
 struct CryptoResourceId
 {
-    uint64_t id{0U};                                                   ///< Daemon-assigned resource identifier.
+    uint64_t id{kInvalidCryptoResourceId};                            ///< Daemon-assigned resource identifier.
     ResourceType type{ResourceType::kKeySlot};                         ///< Kind of resource referenced by id.
     ResourcePersistence persistence{ResourcePersistence::kEphemeral};  ///< Resource lifetime category.
     uint16_t primary_provider{kUnboundProviderId};                     ///< Owning provider id, or unbound sentinel.
@@ -102,7 +106,7 @@ enum class FormatType : uint8_t
 {
     kDer,  ///< Distinguished Encoding Rules (binary) encoding.
     kPem,  ///< Privacy-Enhanced Mail (text) encoding.
-    kRaw
+    kRaw   ///< Algorithm-defined raw key encoding; supported only where explicitly implemented.
 };
 
 /// @brief Direction of a symmetric cipher operation.
