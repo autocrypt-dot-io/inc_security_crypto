@@ -406,23 +406,19 @@ bool MediatorImpl::HandleShmCreateObject(const control_plane::ControlRequest& re
         // param(1): wire ProviderType (SHM_WIRE_PROVIDER_TYPE_ABSENT = absent/DEFAULT)
         // param(2): primary_provider numeric ID (SHM_WIRE_PROVIDER_ID_UNBOUND = absent/unbound)
         const auto type_hint = operation.getParameter<std::uint64_t>(1);
-        const auto id_hint = operation.getParameter<std::uint64_t>(2);
+        const auto id_hint = operation.getParameter<common::ProviderId>(2);
 
         std::shared_ptr<provider::IProvider> provider{};
-        const auto decoded_id_hint = id_hint.has_value()
-                                         ? operations::DecodeProviderIdHint(id_hint.value())
-                                         : operations::ProviderIdHint{operations::ProviderIdHintState::kUnbound,
-                                                                      common::kInvalidProviderId};
-        if (decoded_id_hint.state == operations::ProviderIdHintState::kInvalid)
+        if ((operation.parameters.size() > 2U) && !id_hint.has_value())
         {
             score::mw::log::LogError() << "[SCORE_API_MED] [SHM_SETUP_FAILED] Invalid provider ID hint";
             responseBuilder.operation(operation.operationId)
                 .return_error(score::crypto::CryptoErrorCode::kInvalidArgument);
             return false;
         }
-        if (decoded_id_hint.state == operations::ProviderIdHintState::kBound)
+        if (id_hint.has_value() && (id_hint.value() != operations::SHM_WIRE_PROVIDER_ID_UNBOUND))
         {
-            provider = m_provider_manager->GetProvider(decoded_id_hint.provider_id);
+            provider = m_provider_manager->GetProvider(id_hint.value());
         }
         else if (type_hint.has_value() && type_hint.value() != operations::SHM_WIRE_PROVIDER_TYPE_ABSENT)
         {

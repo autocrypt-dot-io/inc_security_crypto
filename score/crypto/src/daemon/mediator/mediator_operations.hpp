@@ -17,7 +17,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 
 #include "score/crypto/src/daemon/common/actors.hpp"
 #include "score/crypto/src/daemon/common/types.hpp"
@@ -45,42 +44,10 @@ inline constexpr std::uint64_t SHM_WIRE_PROVIDER_TYPE_ABSENT = 0xFFU;
 /// @brief Wire sentinel indicating that no provider ID hint is available.
 ///
 /// Provider IDs are zero-based, so zero cannot represent an absent provider.
-inline constexpr std::uint64_t SHM_WIRE_PROVIDER_ID_UNBOUND = common::kInvalidProviderId;
+inline constexpr common::ProviderId SHM_WIRE_PROVIDER_ID_UNBOUND = common::kInvalidProviderId;
 static_assert(SHM_WIRE_PROVIDER_ID_UNBOUND == score::crypto::kUnboundProviderId);
 
 using OperationAction = common::OperationAction;
-
-/// @brief Classification of a provider ID received through the SHM wire contract.
-enum class ProviderIdHintState : std::uint8_t
-{
-    kBound,    ///< A valid provider ID was supplied.
-    kUnbound,  ///< The explicit unbound sentinel was supplied.
-    kInvalid,  ///< The wire value cannot be represented as a ProviderId.
-};
-
-/// @brief Validated provider ID hint decoded from the SHM wire contract.
-struct ProviderIdHint final
-{
-    ProviderIdHintState state{ProviderIdHintState::kInvalid};
-    common::ProviderId provider_id{common::kInvalidProviderId};
-};
-
-/// @brief Validate and decode a provider ID received as a 64-bit wire value.
-///
-/// The unbound sentinel is reserved and therefore is not a usable provider ID.
-/// Values wider than ProviderId are rejected before narrowing.
-[[nodiscard]] inline constexpr ProviderIdHint DecodeProviderIdHint(const std::uint64_t wire_value) noexcept
-{
-    if (wire_value == SHM_WIRE_PROVIDER_ID_UNBOUND)
-    {
-        return ProviderIdHint{ProviderIdHintState::kUnbound, common::kInvalidProviderId};
-    }
-    if (wire_value > std::numeric_limits<common::ProviderId>::max())
-    {
-        return ProviderIdHint{ProviderIdHintState::kInvalid, common::kInvalidProviderId};
-    }
-    return ProviderIdHint{ProviderIdHintState::kBound, static_cast<common::ProviderId>(wire_value)};
-}
 
 // ============================================================================
 // Common Mediator Operations
@@ -160,7 +127,7 @@ inline control_plane::protocol::OperationIdentifier ResolveResource()
 // SHM_SETUP
 // Request:  uint64_t — size (bytes; 0 for pool — daemon uses deployment config size)
 //           uint64_t — wire ProviderType hint (SHM_WIRE_PROVIDER_TYPE_ABSENT if absent)
-//           uint64_t — numeric provider id hint (SHM_WIRE_PROVIDER_ID_UNBOUND if absent)
+//           uint16_t — numeric provider id hint (SHM_WIRE_PROVIDER_ID_UNBOUND if absent)
 //           uint64_t — is_pool (0 = bulk object, 1 = pool object)
 //
 // Response (is_pool=0 — bulk):

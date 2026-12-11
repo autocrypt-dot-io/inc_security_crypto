@@ -110,7 +110,7 @@ class ShmMemoryAllocatorProviderHintTest : public ::testing::Test
         allocator_ = std::move(allocator.value());
     }
 
-    void ExpectProviderHint(const std::uint16_t resource_provider, const std::uint64_t expected_wire_provider)
+    void ExpectProviderHint(const std::uint16_t resource_provider, const std::uint16_t expected_wire_provider)
     {
         CryptoResourceId resource{};
         resource.primary_provider = resource_provider;
@@ -119,7 +119,7 @@ class ShmMemoryAllocatorProviderHintTest : public ::testing::Test
         ASSERT_EQ(connection_->requests.size(), 1U);
         ASSERT_EQ(connection_->requests.front().operations.size(), 1U);
         const auto provider_parameter =
-            connection_->requests.front().operations.front().getParameter<std::uint64_t>(2U);
+            connection_->requests.front().operations.front().getParameter<std::uint16_t>(2U);
         ASSERT_TRUE(provider_parameter.has_value());
         EXPECT_EQ(provider_parameter.value(), expected_wire_provider);
     }

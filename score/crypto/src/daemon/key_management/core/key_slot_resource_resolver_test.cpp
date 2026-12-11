@@ -42,7 +42,7 @@ class KeySlotResourceResolverTest : public ::testing::Test
     {
         data_manager_ = std::make_shared<data_manager::DataManager>();
         slot_registry_ = std::make_shared<SlotRegistry>();
-        provider_manager_ = std::make_shared<provider::ProviderManager>(config::ProviderInitConfig{});
+        provider_manager_ = std::make_shared<provider::ProviderManager>(config::ProviderRoutingPolicy{});
         key_management_service_ =
             std::make_shared<KeyManagementService>(data_manager_, provider_manager_, slot_registry_);
         resolver_ = std::make_unique<KeySlotResourceResolver>(key_management_service_);

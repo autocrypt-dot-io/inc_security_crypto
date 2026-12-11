@@ -60,34 +60,5 @@ TEST(ProviderHintContractTest, ResourceDefaultsToUnboundProvider)
     EXPECT_EQ(score::crypto::CryptoResourceId{}.primary_provider, score::crypto::kUnboundProviderId);
 }
 
-TEST(ProviderIdHintDecoderTest, PreservesValidProviderIdsIncludingZero)
-{
-    const auto first_provider = DecodeProviderIdHint(0U);
-    const auto another_provider = DecodeProviderIdHint(42U);
-
-    EXPECT_EQ(first_provider.state, ProviderIdHintState::kBound);
-    EXPECT_EQ(first_provider.provider_id, 0U);
-    EXPECT_EQ(another_provider.state, ProviderIdHintState::kBound);
-    EXPECT_EQ(another_provider.provider_id, 42U);
-}
-
-TEST(ProviderIdHintDecoderTest, RecognizesUnboundSentinel)
-{
-    const auto result = DecodeProviderIdHint(SHM_WIRE_PROVIDER_ID_UNBOUND);
-
-    EXPECT_EQ(result.state, ProviderIdHintState::kUnbound);
-    EXPECT_EQ(result.provider_id, common::kInvalidProviderId);
-}
-
-TEST(ProviderIdHintDecoderTest, RejectsValuesThatWouldNarrowToAnotherProvider)
-{
-    constexpr auto kFirstOutOfRangeProviderId =
-        static_cast<std::uint64_t>(std::numeric_limits<common::ProviderId>::max()) + 1U;
-    const auto result = DecodeProviderIdHint(kFirstOutOfRangeProviderId);
-
-    EXPECT_EQ(result.state, ProviderIdHintState::kInvalid);
-    EXPECT_EQ(result.provider_id, common::kInvalidProviderId);
-}
-
 }  // namespace
 }  // namespace score::crypto::daemon::mediator::operations
