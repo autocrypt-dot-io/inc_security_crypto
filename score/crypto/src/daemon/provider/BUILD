@@ -85,6 +85,18 @@ cc_test(
 cc_test(
     name = "provider_manager_factory_unit_test",
     srcs = ["src/provider_manager_factory_test.cpp"],
+    deps = [
+        ":provider_manager",
+        ":provider_manager_factory",
+        "//score/crypto/src/daemon/common",
+        "//score/crypto/src/daemon/config",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "provider_manager_factory_pkcs11_unit_test",
+    srcs = ["src/provider_manager_factory_pkcs11_test.cpp"],
     target_compatible_with = select({
         "//score/crypto/src/backend:pkcs11_backend_enabled": [],
         "//conditions:default": ["@platforms//:incompatible"],

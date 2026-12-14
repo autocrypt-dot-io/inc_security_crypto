@@ -25,6 +25,8 @@ title Daemon Provider Architecture
 ' ====================================================================
 package "Configuration (config/)" <<Rectangle>> #FFF8DC {
     class Config {
+        +GetProviderConstructionPolicy() : ProviderConstructionPolicy&
+        +GetProviderRoutingPolicy() : ProviderRoutingPolicy&
         +GetScoreProviderConfig() : ScoreProviderConfig&
         +GetPkcs11Config() : Pkcs11Config&
         +GetBackendConfigCatalog() : const BackendConfigCatalog&
@@ -40,6 +42,19 @@ package "Configuration (config/)" <<Rectangle>> #FFF8DC {
         +configPath : string
     }
 
+    class ProviderConstructionPolicy {
+        +providers : vector<ProviderConstructionEntry>
+        +IsProviderAllowed(name) : bool
+        +Validate() : bool
+    }
+
+    class ProviderRoutingPolicy {
+        +typeToProviderName : map
+        +defaultProviderPreference : vector<CryptoProviderType>
+        +capabilityRouting : map
+        +Validate(constructionPolicy) : bool
+    }
+
     class ScoreProviderConfig {
         +AddProviderEntry(entry)
         +GetConfig() : const ScoreProviderFactoryConfig&
@@ -48,10 +63,13 @@ package "Configuration (config/)" <<Rectangle>> #FFF8DC {
     class Pkcs11Config {
         +ParseConfig(config_path) : Expected<monostate, DaemonErrorCode>
         +GetConfig() : const Pkcs11ProviderFactoryConfig&
+        +TakeConfig() : Pkcs11ProviderFactoryConfig
     }
 
     Config *-- BackendConfigCatalog
     BackendConfigCatalog *-- BackendConfigReference
+    Config *-- ProviderConstructionPolicy
+    Config *-- ProviderRoutingPolicy
     Config *-- ScoreProviderConfig
     Config *-- Pkcs11Config
 }
@@ -62,9 +80,7 @@ package "Configuration (config/)" <<Rectangle>> #FFF8DC {
 package "Provider Infrastructure (provider/)" <<Rectangle>> #F5F5F5 {
 
     class ProviderManagerFactory {
-        +Create(config) : Expected<shared_ptr<ProviderManager>, DaemonErrorCode>
-        +CreateScoreProviderFactory(config)
-        +CreatePkcs11ProviderFactory(config)
+        +Create(config) : Expected<ProviderManager::Sptr, DaemonErrorCode>
     }
 
     interface IProviderFactory {
@@ -72,10 +88,12 @@ package "Provider Infrastructure (provider/)" <<Rectangle>> #F5F5F5 {
     }
 
     class ProviderManager {
+        +ProviderManager(routingPolicy)
         +Initialize() : bool
         +RegisterProvider(name, provider, type) : bool
         +IsProviderRegistered(name) : bool
         +GetProvider(id) : IProvider::Sptr
+        +GetProviderForCapability(capability) : IProvider::Sptr
     }
 
     interface IProvider {
@@ -87,8 +105,11 @@ package "Provider Infrastructure (provider/)" <<Rectangle>> #F5F5F5 {
 
     ProviderManager *-- IProvider : 1..n
     IProviderFactory ..> ProviderManager : registers into
+    ProviderManagerFactory ..> IProviderFactory : creates and invokes
     ProviderManagerFactory ..> ProviderManager : creates and initializes
-    ProviderManagerFactory ..> BackendConfigCatalog : resolves "pkcs11" path
+    ProviderConstructionPolicy ..> ProviderManagerFactory : filters and requires providers
+    ProviderRoutingPolicy ..> ProviderManager : configures runtime selection
+    ProviderManagerFactory ..> BackendConfigCatalog : resolves backend config path
     ProviderManagerFactory ..> Pkcs11Config : passes backend config path
 
     ' ====================================================================
