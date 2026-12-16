@@ -32,6 +32,7 @@ cc_test(
     srcs = ["mediator_operations_test.cpp"],
     deps = [
         ":mediator_operations",
+        "//score/crypto/src/daemon/common:operation_names",
         "@googletest//:gtest_main",
     ],
 )
@@ -61,6 +62,7 @@ cc_test(
     srcs = ["src/context_creation_decoder_test.cpp"],
     deps = [
         ":mediator",
+        ":mediator_operations",
         "//score/crypto/src/daemon/common",
         "//score/crypto/src/daemon/common/context:context_registration",
         "//score/crypto/src/daemon/common/context:context_types",
@@ -149,6 +151,7 @@ cc_test(
         "//score/crypto/src/daemon/common",
         "//score/crypto/src/daemon/config",
         "//score/crypto/src/daemon/control_plane:request_handler_hdr",
+        "//score/crypto/src/daemon/data_plane",
         "//score/crypto/src/daemon/provider:provider_manager",
         "//score/crypto/types",
         "@googletest//:gtest_main",

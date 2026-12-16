@@ -451,9 +451,22 @@ bool MediatorImpl::HandleShmCreateObject(const control_plane::ControlRequest& re
             provider = m_provider_manager->GetProvider(common::CryptoProviderType::DEFAULT);
         }
 
-        if (provider)
+        if (!provider)
         {
-            factory_override = provider->GetShmFactory();
+            score::mw::log::LogError() << "[SCORE_API_MED] [SHM_SETUP_FAILED] Requested provider is unavailable";
+            responseBuilder.operation(operation.operationId)
+                .return_error(score::crypto::CryptoErrorCode::kProviderNotAvailable);
+            return false;
+        }
+
+        factory_override = provider->GetShmFactory();
+        if (!factory_override)
+        {
+            score::mw::log::LogError()
+                << "[SCORE_API_MED] [SHM_SETUP_FAILED] Requested provider does not support bulk SHM allocation";
+            responseBuilder.operation(operation.operationId)
+                .return_error(score::crypto::CryptoErrorCode::kUnsupportedOperation);
+            return false;
         }
     }
     else
