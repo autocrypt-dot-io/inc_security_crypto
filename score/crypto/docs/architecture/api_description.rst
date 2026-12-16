@@ -183,7 +183,8 @@ Provider and Capability Discovery
   This is registration metadata: it remains available when the provider
   has not initialized, and the query does not initialize it or access its factories.
   ``GetProviderInfo(resource)`` does the same for the resource's
-  ``primary_provider``. Unknown ids return ``kInvalidArgument``.
+  ``primary_provider``. Unknown ids and resources without a bound provider
+  return ``kInvalidArgument``.
 - ``QueryCapabilities(algorithm)`` reports the operations that at least one
   provider accepts for that name, as entries in ``operations``. Today these
   are ``HASH``, ``MAC``, ``CIPHER``, ``SIGN``, ``VERIFY``, ``RANDOM`` and

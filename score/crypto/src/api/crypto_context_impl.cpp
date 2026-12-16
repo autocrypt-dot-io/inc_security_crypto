@@ -870,6 +870,12 @@ score::Result<ProviderInfo> CryptoContextImpl::GetProviderInfo(uint16_t provider
 
 score::Result<ProviderInfo> CryptoContextImpl::GetProviderInfo(const CryptoResourceId& resourceId)
 {
+    if (resourceId.primary_provider == kUnboundProviderId)
+    {
+        return score::Result<ProviderInfo>{
+            score::unexpect,
+            MakeError(CryptoErrorCode::kInvalidArgument, "Resource is not bound to a provider")};
+    }
     return GetProviderInfo(resourceId.primary_provider);
 }
 
